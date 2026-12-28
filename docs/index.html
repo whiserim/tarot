@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1121">
+<meta name="description" content="타로 78장, 레노먼드 36장에서 직접 카드를 뽑아 보세요. 소식과 일, 선택을 위한 열 가지 카드 리딩.">
+<title>윤하 타로</title>
+<link rel="icon" href="./moon.svg">
+<link rel="stylesheet" href="./fonts/font.css">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+<a class="logo" href="#home"><img src="./moon.svg" alt="">윤하 타로</a>
+<nav aria-label="주요 메뉴"><a href="#cards"><i data-icon="book"></i>카드 도감</a><a href="#history"><i data-icon="history"></i>리딩 기록</a><button data-do="help" aria-label="사용 안내" title="사용 안내"><i data-icon="help"></i></button></nav>
+</div></header>
+<main id="app"><noscript>카드 뽑기를 사용하려면 자바스크립트를 켜 주세요.</noscript></main>
+<footer class="wrap"><span>윤하 타로</span><span>카드는 생각을 정리하는 도구예요. 중요한 결정은 현실의 정보를 바탕으로 내려 주세요.</span><button data-do="about">출처와 개인정보</button></footer>
+<dialog id="popup" aria-labelledby="modalTitle"></dialog><div id="toast" role="status"></div>
+</body>
+</html>
