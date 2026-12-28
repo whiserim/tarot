@@ -77,15 +77,25 @@ export function reveal(s,v){
  return {...card,rev:v.rev,meaning:v.rev?card.down:card.up,sign:v.rev?-card.tone:card.tone,
   full:card.name+(v.rev?' (역방향)':'')}
 }
+// Older readings stored one numeric deck index (including zero) per slot.
+function extrasAt(r,i){
+ const value=r.extras[i]
+ return value==null?[]:Array.isArray(value)?value:[value]
+}
+export function remaining(r){
+ return r.pack.length-r.picks.length-Object.values(r.extras).flat().length
+}
 export function describe(s,r){
  const where=positions(s,r.c)
- return r.picks.map((j,i)=>({...reveal(s,r.pack[j]),where:where[i],extra:r.extras[i]!=null?reveal(s,r.pack[r.extras[i]]):null}))
+ return r.picks.map((j,i)=>({...reveal(s,r.pack[j]),where:where[i],extras:extrasAt(r,i).map(k=>reveal(s,r.pack[k]))}))
 }
 export function clarify(r,i){
- if(!Number.isInteger(i)||i<0||i>=r.picks.length||r.extras[i]!=null)return
- const taken=new Set([...r.picks,...Object.values(r.extras)])
+ if(!Number.isInteger(i)||i<0||i>=r.picks.length)return false
+ const taken=new Set([...r.picks,...Object.values(r.extras).flat()])
  const rest=r.pack.map((_,j)=>j).filter(j=>!taken.has(j))
- if(rest.length)r.extras[i]=rest[random(rest.length)]
+ if(!rest.length)return false
+ r.extras[i]=[...extrasAt(r,i),rest[random(rest.length)]]
+ return true
 }
 // Numbered positions stay in draw order even where the physical layout branches.
 export function layout(s,n){
@@ -120,7 +130,11 @@ export function summary(s,c,list){
 export function textFor(s,r,prompt=false){
  const rows=describe(s,r)
  const lines=[s.title+' · '+(s.len?'레노먼드':'타로'),r.c.q?'질문  '+r.c.q:'']
- rows.forEach((x,i)=>lines.push((i+1)+'. '+x.where+' / '+x.full+' · '+x.meaning+(x.extra?' / 보조 '+x.extra.full+' · '+x.extra.meaning:'')+(prompt?'':'\n'+x.advice)))
+ const line=v=>v.full+' · '+v.meaning+(prompt?'':'\n'+v.advice)
+ rows.forEach((x,i)=>{
+   const extra=x.extras.map((v,j)=>'보조 '+(j+1)+' / '+line(v))
+   lines.push([(i+1)+'. '+x.where+' / '+line(x),...extra].join('\n'))
+ })
  if(prompt)lines.push('카드의 자리와 순서를 지켜 이 질문을 한국어로 해석해 줘. '+(s.len?'이웃한 상징의 조합을 이어서 설명해 줘. ':s.paths?'각 선택의 전개를 따로 읽은 뒤 공통점과 차이를 비교해 줘. ':'주요 카드와 보조 카드가 연결되는 흐름을 알려 줘. ')+'초보자도 이해하기 쉽게 근거와 돌아볼 질문을 써 줘. 미래를 단정하거나 투자 결정을 권하지 마.')
  else for(const [h,p] of summary(s,r.c,rows))lines.push(h+'\n'+p)
  return lines.filter(Boolean).join('\n\n')

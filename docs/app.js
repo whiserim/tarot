@@ -1,4 +1,4 @@
-import {spreads,deck,names,criteria,settings,positions,draw,pick,complete,describe,clarify,layout,summary,textFor,shuffled,option} from './reading.js'
+import {spreads,deck,names,criteria,settings,positions,draw,pick,complete,describe,clarify,remaining,layout,summary,textFor,shuffled} from './reading.js?v=2'
 
 const $=selector=>document.querySelector(selector)
 const app=$('#app'),pop=$('#popup')
@@ -151,7 +151,9 @@ function board(s,c,rows){
   const item=rows?.[n-1]
   return `<div class="place" style="grid-column:${x};grid-row:${y+1}">${item?
    btn('inspect',`<img class="face ${item.rev?'reverse':''}" src="${item.img}" alt="${item.full}">`,'paper',`value="${n-1}" aria-label="${n}번 ${item.full} 크게 보기"`):''}
-   <span>${n}. ${esc(labels[n-1])}</span>${item?'<b>'+item.full+'</b>':''}</div>`
+   <span>${n}. ${esc(labels[n-1])}</span>${item?`<b>${item.full}</b>
+   ${extraButton(n-1,true)}
+   <div class="minis" id="mini-${n-1}">${item.extras.map((v,j)=>mini(v,n-1,j)).reverse().join('')}</div>`:''}</div>`
  }).join('')}</div>`
 }
 function result(){
@@ -160,27 +162,67 @@ function result(){
  <div class="flex">${link(record?'history':'home',record?'리딩 기록':'리딩 목록')}${btn('again',icon('shuffle')+' 다시 뽑기','plain')}</div>
  <div class="head"><h1>${s.title}</h1><p>${dateOf(r.time)} · ${items.length}장 · ${names[c.shuffle]} 셔플${c.reverse?' · 역방향 포함':''}</p>
  ${c.q?`<blockquote>${esc(c.q)}</blockquote>`:''}</div>
- <section class="panel board">${board(s,c,items)}
- <p class="tip">카드를 누르면 큰 그림과 풀이, 보조 카드를 볼 수 있어요.</p></section>
+ <section class="panel board${s.len?' symbols':''}">${board(s,c,items)}
+ <p class="tip">‘＋ 보조’를 누를 때마다 한 장씩 뽑아요. 그림을 누르면 크게 볼 수 있어요.</p>
+ <p class="leftCount" aria-live="polite">${countText()}</p></section>
  <div class="actions">${btn('copy',icon('copy')+' 결과 복사','plain')}${btn('prompt',icon('star')+' 해석 문구 복사','primary')}${btn('share',icon('link')+' 리딩 메뉴 공유','plain')}</div>
  <p class="tip">해석 문구를 복사해 <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT ↗</a> 또는 <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini ↗</a>에 직접 붙여넣을 수 있어요.</p>
  ${readings.length?`<section class="panel stories"><h2>${s.len?'이웃 카드의 조합':s.id==='compare'?'두 선택의 비교 해석':'선택별 흐름'}</h2>${readings.map(([title,p])=>`<article><h3>${esc(title)}</h3><p>${esc(p)}</p></article>`).join('')}
  ${s.id==='compare'?'<small>두 길의 미래와 결과 카드에서 순풍·중립·부담의 상징을 같은 비중으로 비교했어요. 역방향에서는 순풍과 부담을 바꿔 읽어요. 실제 선택의 우열이나 성공 확률을 뜻하지 않아요.</small>':''}</section>`:''}
- <section class="readings"><h2>자리별 풀이</h2>${items.map((v,i)=>`<article class="explain panel">
- <div class="flex"><h3>${i+1}. ${esc(v.where)}</h3>${v.extra?'':btn('extra','＋ 보조 카드','quiet',`value="${i}"`)}</div>
- ${explain(v,i)}${v.extra?explain(v.extra,i,true):''}</article>`).join('')}</section>
+ <section class="readings"><h2>자리별 풀이</h2>${items.map((v,i)=>`<article class="explain panel" id="reading-${i}">
+ <div class="flex"><h3>${i+1}. ${esc(v.where)}</h3>${extraButton(i)}</div>
+ ${explain(v,i)}${v.extras.map((x,j)=>explain(x,i,j)).reverse().join('')}</article>`).join('')}</section>
  <div class="actions">${link('home','다른 리딩')}${btn('again','다시 뽑기','primary')}</div>
  <p class="tip">${storageError?'기기 저장 불가 · 현재 창에 임시 보관 중':'이 브라우저의 리딩 기록에 저장했어요.'}</p>
  </div>`
 }
-function explain(v,i,extra=false){
- return `<div class="pair">${btn('inspect',`<img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}">`,'paper',`value="${i}" ${extra?'data-extra':''}`)}<div><strong>${extra?'보조 · ':''}${v.full}</strong>
+function extraButton(i,compact=false){
+ const empty=!remaining(session)
+ return btn('extra',compact?'＋ 보조':'＋ 보조 카드','extraBtn',`value="${i}" aria-label="${i+1}번 자리에 보조 카드 추가" ${empty?'disabled':''}`)
+}
+function countText(){
+ const n=remaining(session)
+ return n?'남은 카드 '+n+'장':'남은 카드를 모두 뽑았어요.'
+}
+function mini(v,i,j){
+ return btn('inspect',`<img src="${v.img}" class="face ${v.rev?'reverse':''}" alt=""><small>${j+1}</small>`,'mini',
+   `value="${i}" data-extra="${j}" aria-label="${i+1}번 보조 ${j+1} · ${v.full} 크게 보기" title="${v.full} · ${v.meaning}"`)
+}
+function explain(v,i,j){
+ return `<div class="pair">${btn('inspect',`<img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}">`,'paper',`value="${i}" ${j==null?'':'data-extra="'+j+'"'}`)}<div><strong>${j==null?'':'보조 '+(j+1)+' · '}${v.full}</strong>
  <p class="gold">${v.meaning}</p><p>${v.advice}</p></div></div>`
 }
-function inspect(i,extra){
- const item=describe(mode,session)[i],v=extra?item.extra:item
- modal(v.full,`<div class="large"><img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}"><h3>${esc(item.where)}${extra?' · 보조':''}</h3><p class="gold">${v.meaning}</p><p>${v.advice}</p>
- ${item.extra?btn('inspect',extra?'본 카드 보기':'보조 카드 보기','plain',`value="${i}" ${extra?'':'data-extra'}`):btn('extra','＋ 보조 카드 한 장 뽑기','primary',`value="${i}"`)}</div>`)
+function inspect(i,j){
+ const item=describe(mode,session)[i]
+ modal(item.full,`<div class="large viewer">
+ <div class="actions">${extraButton(i)}${btn('inspect','본 카드 보기','plain',`value="${i}"`)}</div>
+ <div class="detail" aria-live="polite"></div></div>`)
+ updateViewer(item,j)
+}
+function updateViewer(item,j){
+ const v=j==null?item:item.extras[j]
+ $('#modalTitle').textContent=v.full
+ $('.viewer [data-do=inspect]').disabled=j==null
+ $('.viewer .detail').innerHTML=`<img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}">
+ <h3>${esc(item.where)}${j==null?'':' · 보조 '+(Number(j)+1)}</h3><p class="gold">${v.meaning}</p><p>${v.advice}</p>`
+}
+function addExtra(i,trigger){
+ if(!clarify(session,i))return
+ const item=describe(mode,session)[i],j=item.extras.length-1,v=item.extras[j]
+ const strip=$('#mini-'+i),article=$('#reading-'+i)
+ const viewing=pop.open
+ const anchor=viewing?article:trigger
+ const top=anchor.getBoundingClientRect().top
+ strip.insertAdjacentHTML('afterbegin',mini(v,i,j))
+ strip.scrollLeft=0
+ article.querySelector('.pair').insertAdjacentHTML('afterend',explain(v,i,j))
+ $('.leftCount').textContent=`${i+1}번 보조 ${j+1} · ${v.full} · ${countText()}`
+ if(!remaining(session))document.querySelectorAll('[data-do="extra"]').forEach(el=>el.disabled=true)
+ // The new thumbnails can increase the height of a row above the active control.
+ const shift=anchor.getBoundingClientRect().top-top
+ if(shift)window.scrollBy(0,shift)
+ archive()
+ if(viewing)updateViewer(item,j)
 }
 
 function historyPage(){
@@ -268,7 +310,7 @@ document.addEventListener('click',e=>{
  switch(action){
  case 'help':modal('처음이라면',`<h3>1. 질문을 떠올려 보세요</h3><p>가볍게 한 장을 고르거나 주제에 맞춰 여러 장을 펼칠 수 있어요. 질문과 선택지 입력은 모두 선택 사항이에요.</p>
  <h3>2. 카드를 골라 보세요</h3><p>뒷면을 좌우로 밀고 원하는 카드를 차례로 누르세요. ‘무작위로 뽑기’는 남은 자리만 채워요. 셔플 방식을 바꾸거나 다시 섞으면 선택이 초기화돼요.</p>
- <h3>3. 흐름을 살펴보세요</h3><p>완료하면 자리별 풀이가 열려요. 애매한 자리에는 남은 카드에서 한 장씩 덧붙일 수 있어요. 역방향은 타로에서만 선택할 수 있어요.</p>
+ <h3>3. 흐름을 살펴보세요</h3><p>배열이나 자리별 풀이에서 ‘＋ 보조’를 누르면 남은 카드에서 한 장을 뽑아요. 같은 자리에 여러 장을 더할 수 있어요. 가장 최근에 뽑은 카드가 먼저 보이고, 숫자는 뽑은 순서예요.</p>
  <p>기록은 현재 브라우저에 저장돼요. 공용 기기라면 사용 후 리딩 기록을 지워 주세요.</p>`);break
  case 'about':modal('출처와 개인정보',`<p>윤하 타로는 질문과 리딩 기록을 브라우저에만 저장합니다. 다른 기기와 자동으로 동기화하지 않으며 사이트 데이터 삭제 시 함께 사라집니다.</p>
  <p>‘리딩 메뉴 공유’는 질문과 결과가 빠진 메뉴 주소만 복사합니다. 해석 문구는 직접 복사해 외부 서비스에 붙여넣는 경우에만 그 서비스에 전달됩니다.</p>
@@ -304,14 +346,8 @@ document.addEventListener('click',e=>{
   session.time=Date.now()
   archive();result();endPage();break
  }
- case 'inspect':inspect(i,el.hasAttribute('data-extra'));break
- case 'extra':{
-  clarify(session,i)
-  archive()
-  const y=scrollY
-  result();window.scrollTo(0,y)
-  inspect(i,true);break
- }
+ case 'inspect':inspect(i,el.dataset.extra);break
+ case 'extra':addExtra(i,el);break
  case 'again':{
    const c=session.c
    if(record){history.pushState(null,'','#'+mode.id);record=null}

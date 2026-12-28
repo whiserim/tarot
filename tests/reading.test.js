@@ -36,17 +36,39 @@ test('All ten spreads and five shuffles support partial draws, completion, rever
     assert.equal(new Set(cells.map(v=>v.slice(1).join())).size,count)
     assert.deepEqual(cells.map(v=>v[0]),r.picks.map((_,i)=>i+1))
     for(let i=0;i<count;i++){x.clarify(r,i);x.clarify(r,i)}
-    const indices=[...r.picks,...Object.values(r.extras)]
-    assert.equal(new Set(indices).size,2*count)
+    const indices=[...r.picks,...Object.values(r.extras).flat()]
+    assert.equal(new Set(indices).size,3*count)
+    assert.equal(x.remaining(r),r.pack.length-3*count)
     for(const prompt of [true,false]){
      const output=x.textFor(s,r,prompt)
      assert.doesNotMatch(output,/undefined|NaN|null/)
      for(const item of x.describe(s,r)){
-       assert.ok(output.includes(item.full)&&output.includes(item.extra.full))
+       assert.ok(output.includes(item.full))
+       assert.equal(item.extras.length,2)
+       for(const [k,v] of item.extras.entries())assert.ok(output.includes('보조 '+(k+1)+' / '+v.full))
      }
     }
    }
   }
+ }
+})
+test('Legacy position zero, consecutive draws, reload and full deck exhaustion',()=>{
+ for(const s of x.spreads.slice(0,2)){
+  const r=x.draw(s,{...x.settings(s),n:2})
+  x.pick(r,2);x.pick(r,3)
+  r.extras={0:0,1:1}
+  assert.equal(x.describe(s,r)[0].extras[0].id,r.pack[0].id)
+  assert.equal(x.clarify(r,0),true)
+  assert.equal(r.extras[0][0],0)
+  assert.equal(x.clarify(r,2),false)
+  const restored=JSON.parse(JSON.stringify(r))
+  for(let n=5;n<r.pack.length;n++)assert.equal(x.clarify(restored,1),true)
+  assert.equal(x.remaining(restored),0)
+  assert.equal(x.clarify(restored,0),false)
+  assert.equal(new Set([...restored.picks,...Object.values(restored.extras).flat()]).size,r.pack.length)
+  const rows=x.describe(s,restored)
+  assert.equal(rows[1].extras.length,r.pack.length-4)
+  assert.equal(rows[1].extras[0].id,r.pack[1].id)
  }
 })
 test('Multi-option criteria and two separate interpretations survive serialization',()=>{
