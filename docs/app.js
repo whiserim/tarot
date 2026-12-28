@@ -150,8 +150,9 @@ function board(s,c,rows){
  ${cells.map(([n,x,y])=>{
   const item=rows?.[n-1]
   return `<div class="place" style="grid-column:${x};grid-row:${y+1}">${item?
-   btn('inspect',`<img class="face ${item.rev?'reverse':''}" src="${item.img}" alt="${item.full}">`,'paper',`value="${n-1}" aria-label="${n}번 ${item.full} 크게 보기"`):''}
+   `<div class="paper">${face(item)}</div>`:''}
    <span>${n}. ${esc(labels[n-1])}</span>${item?`<b>${item.full}</b>
+   ${detailsButton(n-1)}
    ${extraButton(n-1,true)}
    <div class="minis" id="mini-${n-1}">${item.extras.map((v,j)=>mini(v,n-1,j)).reverse().join('')}</div>`:''}</div>`
  }).join('')}</div>`
@@ -163,7 +164,7 @@ function result(){
  <div class="head"><h1>${s.title}</h1><p>${dateOf(r.time)} · ${items.length}장 · ${names[c.shuffle]} 셔플${c.reverse?' · 역방향 포함':''}</p>
  ${c.q?`<blockquote>${esc(c.q)}</blockquote>`:''}</div>
  <section class="panel board${s.len?' symbols':''}">${board(s,c,items)}
- <p class="tip">‘＋ 보조’를 누를 때마다 한 장씩 뽑아요. 그림을 누르면 크게 볼 수 있어요.</p>
+ <p class="tip">‘＋ 보조’를 누를 때마다 한 장씩 뽑아요. 카드를 크게 보려면 ‘자세히’를 누르세요.</p>
  <p class="leftCount" aria-live="polite">${countText()}</p></section>
  <div class="actions">${btn('copy',icon('copy')+' 결과 복사','plain')}${btn('prompt',icon('star')+' 해석 문구 복사','primary')}${btn('share',icon('link')+' 리딩 메뉴 공유','plain')}</div>
  <p class="tip">해석 문구를 복사해 <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT ↗</a> 또는 <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini ↗</a>에 직접 붙여넣을 수 있어요.</p>
@@ -184,45 +185,41 @@ function countText(){
  const n=remaining(session)
  return n?'남은 카드 '+n+'장':'남은 카드를 모두 뽑았어요.'
 }
+function face(v){
+ return `<img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}">`
+}
+function detailsButton(i,j){
+ const label=j==null?'본 카드':'보조 '+(j+1)
+ return btn('inspect','자세히','detailsBtn',`value="${i}" ${j==null?'':'data-extra="'+j+'"'} aria-label="${i+1}번 ${label} 자세히 보기"`)
+}
 function mini(v,i,j){
- return btn('inspect',`<img src="${v.img}" class="face ${v.rev?'reverse':''}" alt=""><small>${j+1}</small>`,'mini',
-   `value="${i}" data-extra="${j}" aria-label="${i+1}번 보조 ${j+1} · ${v.full} 크게 보기" title="${v.full} · ${v.meaning}"`)
+ return `<div class="mini">${face(v)}<small>${j+1}</small>${detailsButton(i,j)}</div>`
 }
 function explain(v,i,j){
- return `<div class="pair">${btn('inspect',`<img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}">`,'paper',`value="${i}" ${j==null?'':'data-extra="'+j+'"'}`)}<div><strong>${j==null?'':'보조 '+(j+1)+' · '}${v.full}</strong>
+ return `<div class="pair"><div class="paper">${face(v)}${detailsButton(i,j)}</div><div><strong>${j==null?'':'보조 '+(j+1)+' · '}${v.full}</strong>
  <p class="gold">${v.meaning}</p><p>${v.advice}</p></div></div>`
 }
 function inspect(i,j){
  const item=describe(mode,session)[i]
- modal(item.full,`<div class="large viewer">
- <div class="actions">${extraButton(i)}${btn('inspect','본 카드 보기','plain',`value="${i}"`)}</div>
- <div class="detail" aria-live="polite"></div></div>`)
- updateViewer(item,j)
-}
-function updateViewer(item,j){
  const v=j==null?item:item.extras[j]
- $('#modalTitle').textContent=v.full
- $('.viewer [data-do=inspect]').disabled=j==null
- $('.viewer .detail').innerHTML=`<img class="face ${v.rev?'reverse':''}" src="${v.img}" alt="${v.full}">
- <h3>${esc(item.where)}${j==null?'':' · 보조 '+(Number(j)+1)}</h3><p class="gold">${v.meaning}</p><p>${v.advice}</p>`
+ modal(v.full,`<div class="large viewer">${face(v)}
+ <h3>${esc(item.where)}${j==null?'':' · 보조 '+(Number(j)+1)}</h3><p class="gold">${v.meaning}</p><p>${v.advice}</p>
+ ${j==null?'':btn('inspect','본 카드 보기','plain',`value="${i}"`)}</div>`)
 }
 function addExtra(i,trigger){
  if(!clarify(session,i))return
  const item=describe(mode,session)[i],j=item.extras.length-1,v=item.extras[j]
  const strip=$('#mini-'+i),article=$('#reading-'+i)
- const viewing=pop.open
- const anchor=viewing?article:trigger
- const top=anchor.getBoundingClientRect().top
+ const top=trigger.getBoundingClientRect().top
  strip.insertAdjacentHTML('afterbegin',mini(v,i,j))
  strip.scrollLeft=0
  article.querySelector('.pair').insertAdjacentHTML('afterend',explain(v,i,j))
  $('.leftCount').textContent=`${i+1}번 보조 ${j+1} · ${v.full} · ${countText()}`
  if(!remaining(session))document.querySelectorAll('[data-do="extra"]').forEach(el=>el.disabled=true)
  // The new thumbnails can increase the height of a row above the active control.
- const shift=anchor.getBoundingClientRect().top-top
+ const shift=trigger.getBoundingClientRect().top-top
  if(shift)window.scrollBy(0,shift)
  archive()
- if(viewing)updateViewer(item,j)
 }
 
 function historyPage(){
